@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AnimeUltra - La Plataforma Definitiva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&display=swap');
+
+        :root {
+            --primary: #faad14;
+            --bg-dark: #060709;
+            --bg-card: #111318;
+            --filter-bg: #0f1523;
+            --filter-border: #2a3143;
+            --filter-purple: #7c3aed;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #f1f1f1;
+            font-family: 'Outfit', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- PANTALLA DE CARGA INICIAL Y TRANSICIONES --- */
+        #mainContainer {
+            transition: opacity 0.25s ease-in-out;
+            opacity: 1;
+        }
+        
+        #pageLoader {
+            position: fixed; inset: 0; background-color: var(--bg-dark);
+            z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.4s ease-in-out;
+        }
+        #pageLoader.active { opacity: 1; pointer-events: auto; }
+        .pulse-anim { animation: pulseLogo 1s infinite alternate; }
+        @keyframes pulseLogo { 0% { transform: scale(0.95); opacity: 0.6; } 100% { transform: scale(1.05); opacity: 1; } }
+
+        /* --- OVERLAY BUSCADOR --- */
+        #searchOverlay {
+            opacity: 0; pointer-events: none; transition: all 0.3s ease;
+            backdrop-filter: blur(20px); z-index: 2000;
+        }
+        #searchOverlay.active { opacity: 1; pointer-events: auto; }
+
+        /* --- SLIDER --- */
+        #mainSlider {
+            position: relative; width: 100%; height: 55vh; min-height: 400px;
+            overflow: hidden; border-radius: 2.5rem; background: var(--bg-card);
+        }
+        .slide {
+            position: absolute; inset: 0; opacity: 0; transition: opacity 0.8s ease-in-out;
+            display: flex; align-items: flex-end;
+        }
+        .slide.active { opacity: 1; z-index: 10; }
+        .slider-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: rgba(255,255,255,0.3); cursor: pointer; transition: all 0.3s;
+        }
+        .slider-dot.active { background: var(--primary); width: 24px; border-radius: 10px; }
+
+        /* --- SIDEBAR --- */
+        #sidebar { transition: transform 0.4s ease; z-index: 1500; }
+        .sidebar-open { transform: translateX(0) !important; }
+
+        /* --- TARJETAS --- */
+        .ep-card {
+            position: relative; aspect-ratio: 16/9; border-radius: 16px;
+            overflow: hidden; cursor: pointer; border: 1px solid rgba(255,255,255,0.05);
+        }
+        .ep-card img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
+        .ep-card:hover img { transform: scale(1.1); }
+        .ep-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 60%);
+            display: flex; flex-direction: column; justify-content: flex-end; padding: 15px;
+        }
+
+        .anime-card { cursor: pointer; transition: transform 0.3s ease; }
+        .anime-card:hover { transform: translateY(-5px); }
+        .poster-wrapper {
+            aspect-ratio: 2/3; border-radius: 16px; overflow: hidden;
+            background: var(--bg-card); border: 1px solid rgba(255,255,255,0.05);
+            position: relative;
+        }
+        .poster-wrapper img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* --- REPRODUCTOR --- */
+        .video-wrapper {
+            position: relative; padding-bottom: 56.25%; height: 0; background: #000;
+            border-radius: 24px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        .video-wrapper iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none; }
+
+        /* --- FILTROS EXACTOS DE TU IMAGEN --- */
+        .filter-select {
+            width: 100%; background-color: var(--filter-bg); border: 1px solid var(--filter-border);
+            color: #e2e8f0; padding: 16px 20px; border-radius: 16px; appearance: none; cursor: pointer;
+            font-size: 15px; font-family: 'Outfit', sans-serif;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 16px center; background-size: 16px;
+            outline: none; transition: all 0.3s ease;
+        }
+        .filter-select:focus { border-color: var(--primary); }
+
+        .search-box-img {
+            width: 100%; background-color: var(--filter-bg); border: 1px solid var(--filter-border);
+            color: #e2e8f0; padding: 16px 20px 16px 50px; border-radius: 16px; outline: none; font-size: 15px;
+        }
+
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+    </style>
+</head>
+<body class="custom-scroll">
+
+    <!-- PANTALLA DE CARGA INICIAL (Conectando a Base de Datos) -->
+    <div id="pageLoader" class="active">
+        <h2 class="text-4xl md:text-6xl font-black italic uppercase pulse-anim mb-4">ANIME<span class="text-[var(--primary)]">ULTRA</span></h2>
+        <p class="text-[var(--primary)] text-xs font-bold uppercase tracking-widest"><i class="fa fa-circle-notch fa-spin mr-2"></i> Conectando al servidor...</p>
+    </div>
+
+    <!-- OVERLAY BUSCADOR -->
+    <div id="searchOverlay" class="fixed inset-0 bg-black/95 flex flex-col p-6 md:p-20">
+        <div class="max-w-4xl mx-auto w-full">
+            <div class="flex items-center justify-between mb-10">
+                <h2 class="text-3xl font-black italic uppercase"><span class="text-[var(--primary)]">Buscar</span> Anime</h2>
+                <button onclick="toggleSearch()" class="w-12 h-12 flex items-center justify-center bg-white/10 rounded-full hover:bg-red-500 hover:text-white transition-all text-xl"><i class="fa fa-times"></i></button>
+            </div>
+            <div class="relative">
+                <input type="text" id="searchInput" placeholder="Escribe el nombre del anime..." 
+                       class="w-full bg-white/5 border-b-2 border-[var(--primary)] text-2xl md:text-4xl font-bold py-4 px-2 outline-none" 
+                       oninput="liveSearch(this.value)">
+                <i class="fa fa-search absolute right-4 top-1/2 -translate-y-1/2 text-[var(--primary)] text-2xl"></i>
+            </div>
+            <div id="searchResults" class="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto pr-4 custom-scroll"></div>
+        </div>
+    </div>
+
+    <!-- MENÚ LATERAL -->
+    <div id="sidebar" class="fixed top-0 left-0 h-full w-80 bg-[#0c0e12] -translate-x-full border-r border-white/5 p-8 overflow-y-auto custom-scroll">
+        <div class="flex items-center justify-between mb-8">
+            <div class="text-2xl font-black italic">ANIME<span class="text-[var(--primary)]">ULTRA</span></div>
+            <button onclick="toggleMenu()" class="text-gray-500 hover:text-red-500 transition-colors text-xl"><i class="fa fa-times"></i></button>
+        </div>
+        
+        <nav class="space-y-2 mb-8">
+            <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest px-4 mb-2">Navegación</p>
+            <button onclick="showSection('home'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-white/5 font-bold transition-all text-left"><i class="fa fa-home text-[var(--primary)] w-5"></i> Inicio</button>
+            <button onclick="showSection('directory'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-white/5 font-bold transition-all text-left"><i class="fa fa-th-large text-[var(--primary)] w-5"></i> Directorio</button>
+            <button onclick="filterByStatus('En Emisión'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl bg-orange-500/10 text-orange-500 font-bold transition-all text-left"><i class="fa fa-broadcast-tower w-5"></i> En Emisión</button>
+            <button onclick="filterByType('Película'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-white/5 font-bold transition-all text-left"><i class="fa fa-film text-[var(--primary)] w-5"></i> Películas</button>
+        </nav>
+
+        <nav class="space-y-2 mb-8">
+            <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest px-4 mb-2">Categorías Populares</p>
+            <button onclick="filterByGenre('Shonen'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-white/5 font-bold transition-all text-left"><i class="fa fa-bolt text-yellow-500 w-5"></i> Shonen</button>
+            <button onclick="filterByGenre('Isekai'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-white/5 font-bold transition-all text-left"><i class="fa fa-dragon text-green-500 w-5"></i> Isekai</button>
+            <button onclick="filterByGenre('Romance'); toggleMenu();" class="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-white/5 font-bold transition-all text-left"><i class="fa fa-heart text-pink-500 w-5"></i> Romance</button>
+        </nav>
+
+        <nav class="space-y-2">
+            <p class="text-[10px] font-black text-gray-600 uppercase tracking-widest px-4 mb-2">Comunidad</p>
+            <button class="w-full flex items-center gap-4 p-3 rounded-2xl bg-[#5865F2]/10 hover:bg-[#5865F2]/20 text-[#5865F2] font-bold transition-all text-left"><i class="fab fa-discord w-5"></i> Discord</button>
+        </nav>
+    </div>
+
+    <!-- NAVBAR PRINCIPAL -->
+    <nav class="fixed top-0 w-full z-[1000] px-6 py-4 bg-[var(--bg-dark)]/90 backdrop-blur-xl border-b border-white/5">
+        <div class="max-w-[1600px] mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-6">
+                <button onclick="toggleMenu()" class="w-12 h-12 flex items-center justify-center bg-white/5 rounded-2xl hover:bg-[var(--primary)] hover:text-black transition-all">
+                    <i class="fa-solid fa-bars-staggered"></i>
+                </button>
+                <a href="#" onclick="showSection('home')" class="text-2xl font-black italic tracking-tighter">ANIME<span class="text-[var(--primary)]">ULTRA</span></a>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSearch()" class="w-12 h-12 flex items-center justify-center bg-white/5 rounded-2xl hover:text-[var(--primary)] transition-all">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main id="mainContainer" class="pt-24 min-h-screen">
+        
+        <!-- INICIO -->
+        <div id="homeSection" class="pb-20">
+            <!-- SLIDER CARRUSEL -->
+            <div class="px-6 mb-12 max-w-[1600px] mx-auto relative">
+                <div id="mainSlider">
+                    <!-- JS rellena el slider -->
+                </div>
+                <div class="absolute bottom-8 right-12 z-20 flex gap-2" id="sliderDots"></div>
+                <button onclick="prevSlide()" class="absolute left-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center hover:bg-[var(--primary)] hover:text-black transition-all"><i class="fa fa-chevron-left"></i></button>
+                <button onclick="nextSlide()" class="absolute right-8 top-1/2 -translate-y-1/2 z-20 w-12 h-12 rounded-full bg-black/50 backdrop-blur-md flex items-center justify-center hover:bg-[var(--primary)] hover:text-black transition-all"><i class="fa fa-chevron-right"></i></button>
+            </div>
+
+            <!-- ÚLTIMOS EPISODIOS -->
+            <div class="px-6 max-w-[1600px] mx-auto mb-16">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-1.5 h-7 bg-[var(--primary)] rounded-full"></div>
+                    <h2 class="text-2xl font-black italic uppercase">Nuevos Episodios</h2>
+                </div>
+                <div id="latestGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+                    <p class="col-span-full text-gray-500">Cargando episodios...</p>
+                </div>
+            </div>
+
+            <!-- SERIES POPULARES -->
+            <div class="px-6 max-w-[1600px] mx-auto">
+                <div class="flex items-center gap-3 mb-8">
+                    <div class="w-1.5 h-7 bg-[var(--primary)] rounded-full"></div>
+                    <h2 class="text-2xl font-black italic uppercase">Populares de la Temporada</h2>
+                </div>
+                <div id="popularGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6"></div>
+            </div>
+        </div>
+
+        <!-- DIRECTORIO -->
+        <div id="directorySection" class="hidden px-6 max-w-[1600px] mx-auto pb-20">
+            <h1 class="text-5xl font-black italic uppercase tracking-tighter mb-10">Directorio Anime</h1>
+            <div class="flex flex-col lg:flex-row gap-10">
+                <!-- COLUMNA IZQUIERDA: FILTROS -->
+                <div class="w-full lg:w-[320px] flex-shrink-0">
+                    <div class="flex flex-col gap-4 bg-[#0a0d14] p-6 rounded-[24px] border border-white/5 shadow-2xl">
+                        <div class="relative">
+                            <i class="fa fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-500"></i>
+                            <input type="text" id="dirSearch" placeholder="Buscar anime..." class="search-box-img" oninput="applyFilters()">
+                        </div>
+                        <select id="fType" onchange="applyFilters()" class="filter-select"><option value="all">Todos los tipos</option><option value="TV">TV</option><option value="Película">Película</option><option value="OVA">OVA</option></select>
+                        <select id="fGenre" onchange="applyFilters()" class="filter-select">
+                            <option value="all">Todos los géneros</option>
+                            <option value="Acción">Acción</option>
+                            <option value="Aventura">Aventura</option>
+                            <option value="Fantasía">Fantasía</option>
+                            <option value="Comedia">Comedia</option>
+                            <option value="Shonen">Shonen</option>
+                            <option value="Romance">Romance</option>
+                        </select>
+                        <select id="fYear" onchange="applyFilters()" class="filter-select"><option value="all">Todos los años</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option></select>
+                        <select id="fOrder" onchange="applyFilters()" class="filter-select" style="border-color: var(--filter-purple);"><option value="recent">Popularidad</option><option value="az">A - Z</option></select>
+                        <div class="text-right text-gray-400 text-sm mt-2">Página 1 de 1</div>
+                    </div>
+                </div>
+                <!-- COLUMNA DERECHA: RESULTADOS -->
+                <div class="flex-1"><div id="directoryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-6"></div></div>
+            </div>
+        </div>
+
+        <!-- INFO DEL ANIME -->
+        <div id="infoSection" class="hidden px-6 max-w-[1600px] mx-auto pb-20"></div>
+
+        <!-- REPRODUCTOR -->
+        <div id="watchSection" class="hidden px-6 max-w-[1600px] mx-auto pb-20"></div>
+
+    </main>
+
+    <footer class="bg-[#090b0e] py-12 px-6 border-t border-white/5 text-center mt-auto">
+        <div class="text-3xl font-black italic mb-4">ANIME<span class="text-[var(--primary)]">ULTRA</span></div>
+        <p class="text-gray-500 max-w-2xl mx-auto text-sm">Tu portal favorito para disfrutar del mejor anime online sin límites.</p>
+    </footer>
+
+    <!-- ================= FIREBASE & LÓGICA DE LA APP ================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. Inicialización de Firebase
+        let firebaseConfig, appId, authToken;
+        try {
+            firebaseConfig = JSON.parse(__firebase_config);
+            appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        } catch(e) {
+            console.error("Entorno sin Firebase nativo. Esperando variables.");
+        }
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // Nuestra base de datos local que se llenará desde Firebase
+        let database = [];
+        let currentSlide = 0;
+        let sliderInterval = null;
+
+        // 2. Autenticación Anónima (Obligatoria para leer de Firestore de forma pública)
+        async function initAuth() {
+            try {
+                if (authToken) {
+                    await signInWithCustomToken(auth, authToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Error de autenticación", error);
+            }
+        }
+        initAuth();
+
+        // 3. Listener de Autenticación y Carga de Datos
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // Si hay usuario (anónimo o no), leemos la colección donde se guardan los animes
+                const animesRef = collection(db, 'artifacts', appId, 'public', 'data', 'animes');
+                
+                onSnapshot(animesRef, (snapshot) => {
+                    database = []; // Limpiamos y re-llenamos con los datos en vivo
+                    snapshot.forEach(doc => {
+                        database.push(doc.data());
+                    });
+
+                    // Ordenamos para que los más recientes salgan primero
+                    database.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+                    // Si no hay animes, mostrar un mensaje. Si hay, renderizar la web.
+                    if(database.length > 0) {
+                        renderSlider();
+                        initHome();
+                        applyFilters(); // Refrescar directorio
+                        
+                        // Quitar loader inicial
+                        document.getElementById('pageLoader').classList.remove('active');
+                        document.getElementById('pageLoader').style.display = 'none';
+
+                        if(sliderInterval) clearInterval(sliderInterval);
+                        sliderInterval = setInterval(window.nextSlide, 6000);
+                    } else {
+                        document.getElementById('pageLoader').innerHTML = `
+                            <h2 class="text-4xl font-black italic uppercase mb-4 text-gray-500">Sin Datos</h2>
+                            <p class="text-[var(--primary)] font-bold">Ve al Panel de Admin y publica un anime primero.</p>
+                        `;
+                    }
+                }, (error) => {
+                    console.error("Error cargando animes en tiempo real:", error);
+                });
+            }
+        });
+
+        // --- SISTEMA DE NAVEGACIÓN Y TRANSICIÓN ---
+        window.showSection = function(id) {
+            document.getElementById('searchOverlay').classList.remove('active');
+            document.getElementById('sidebar').classList.remove('sidebar-open');
+
+            const main = document.getElementById('mainContainer');
+            main.style.opacity = '0'; // Desvanecimiento oscuro
+
+            setTimeout(() => {
+                ['homeSection', 'directorySection', 'infoSection', 'watchSection'].forEach(s => document.getElementById(s).classList.add('hidden'));
+                document.getElementById(id + 'Section').classList.remove('hidden');
+                
+                window.scrollTo({top: 0, behavior: 'instant'});
+                if(id === 'directory') applyFilters();
+
+                main.style.opacity = '1'; // Reaparece
+            }, 250);
+        };
+
+        // --- SLIDER ---
+        function renderSlider() {
+            const sliderAnimes = database.slice(0, 4); // Tomamos los 4 más recientes
+            if(sliderAnimes.length === 0) return;
+
+            const slider = document.getElementById('mainSlider');
+            const dots = document.getElementById('sliderDots');
+            slider.innerHTML = sliderAnimes.map((a, i) => `
+                <div class="slide ${i === 0 ? 'active' : ''}" style="background: linear-gradient(to top, var(--bg-dark) 5%, transparent 60%), url('${a.banner || a.poster}') center/cover; cursor:pointer;" onclick="showInfo('${a.id}')">
+                    <div class="p-8 md:p-16 mb-8 w-full max-w-4xl">
+                        <span class="bg-[var(--primary)] text-black px-4 py-1.5 rounded-md text-[10px] font-black uppercase mb-4 inline-block">Estreno</span>
+                        <h2 class="text-4xl md:text-7xl font-black italic uppercase mb-4 leading-none tracking-tighter drop-shadow-lg">${a.title}</h2>
+                        <p class="text-gray-300 line-clamp-2 md:text-lg mb-8 font-light max-w-2xl drop-shadow-md">${a.synopsis || 'Disfruta de este increíble anime.'}</p>
+                        <button class="bg-[var(--primary)] text-black px-10 py-4 rounded-2xl font-black uppercase text-xs tracking-widest shadow-lg"><i class="fa fa-play mr-2"></i> Ver Detalles</button>
+                    </div>
+                </div>
+            `).join('');
+            dots.innerHTML = sliderAnimes.map((_, i) => `<div class="slider-dot ${i === 0 ? 'active' : ''}" onclick="goToSlide(${i})"></div>`).join('');
+        }
+
+        window.goToSlide = function(n) {
+            const slides = document.querySelectorAll('.slide');
+            const dots = document.querySelectorAll('.slider-dot');
+            if(slides.length === 0) return;
+            
+            slides[currentSlide].classList.remove('active');
+            dots[currentSlide].classList.remove('active');
+            
+            currentSlide = (n + slides.length) % slides.length;
+            
+            slides[currentSlide].classList.add('active');
+            dots[currentSlide].classList.add('active');
+        };
+        window.nextSlide = function() { window.goToSlide(currentSlide + 1); };
+        window.prevSlide = function() { window.goToSlide(currentSlide - 1); };
+
+        // --- UI BÁSICA ---
+        window.toggleMenu = function() { document.getElementById('sidebar').classList.toggle('sidebar-open'); };
+        window.toggleSearch = function() {
+            const overlay = document.getElementById('searchOverlay');
+            overlay.classList.toggle('active');
+            if(overlay.classList.contains('active')) document.getElementById('searchInput').focus();
+        };
+
+        window.filterByStatus = function(status) {
+            document.getElementById('fType').value = 'all';
+            document.getElementById('fGenre').value = 'all';
+            document.getElementById('fYear').value = 'all';
+            window.showSection('directory');
+            setTimeout(() => {
+                const res = database.filter(a => a.status === status);
+                document.getElementById('directoryGrid').innerHTML = res.length ? res.map(renderAnimeCard).join('') : '<p class="col-span-full py-20 text-center text-gray-500 font-bold uppercase tracking-widest text-sm">No se encontraron animes</p>';
+            }, 300);
+        };
+
+        window.filterByType = function(type) {
+            document.getElementById('fType').value = type;
+            document.getElementById('fGenre').value = 'all';
+            document.getElementById('fYear').value = 'all';
+            window.showSection('directory');
+        };
+
+        window.filterByGenre = function(genre) {
+            document.getElementById('fType').value = 'all';
+            document.getElementById('fGenre').value = genre;
+            document.getElementById('fYear').value = 'all';
+            window.showSection('directory');
+        };
+
+        // --- RENDER INICIO ---
+        function initHome() {
+            document.getElementById('latestGrid').innerHTML = database.slice(0, 8).map(a => `
+                <div class="ep-card group" onclick="watchEpisode('${a.id}', ${a.episodes || 1})">
+                    <img src="${a.banner || a.poster}" onerror="this.src='https://placehold.co/600x400/111318/faad14?text=ANIME'">
+                    <div class="absolute top-2 left-2 bg-[var(--primary)] text-black text-[10px] font-black px-2 py-1 rounded shadow-lg">EP ${a.episodes || 1}</div>
+                    <div class="absolute top-2 right-2 bg-[#00f2ff] text-black text-[10px] font-black px-2 py-1 rounded shadow-lg">NUEVO</div>
+                    <div class="ep-overlay">
+                        <h3 class="text-sm font-bold truncate group-hover:text-[var(--primary)] transition">${a.title}</h3>
+                    </div>
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                        <i class="fa fa-play-circle text-5xl text-[var(--primary)]"></i>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('popularGrid').innerHTML = database.map(renderAnimeCard).join('');
+        }
+
+        function renderAnimeCard(anime) {
+            return `
+                <div class="anime-card group" onclick="showInfo('${anime.id}')">
+                    <div class="poster-wrapper mb-3 shadow-lg">
+                        <img src="${anime.poster}" onerror="this.src='https://placehold.co/400x600/111318/faad14?text=ANIME'">
+                        <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                            <i class="fa fa-play text-4xl text-[var(--primary)]"></i>
+                        </div>
+                    </div>
+                    <h3 class="font-bold text-sm truncate group-hover:text-[var(--primary)] transition px-1">${anime.title}</h3>
+                    <p class="text-[10px] text-gray-500 font-bold uppercase px-1 mt-1">${anime.type || 'TV'} • ${anime.status || 'Finalizado'}</p>
+                </div>
+            `;
+        }
+
+        // --- PÁGINA INFO Y REPRODUCTOR ---
+        window.showInfo = function(id) {
+            const a = database.find(x => x.id === id);
+            window.showSection('info');
+            setTimeout(() => {
+                document.getElementById('infoSection').innerHTML = `
+                    <div class="mb-6">
+                        <button onclick="showSection('home')" class="text-gray-400 hover:text-white font-bold transition-colors"><i class="fa fa-arrow-left mr-2"></i> Volver al Inicio</button>
+                    </div>
+                    <div class="relative rounded-[3rem] overflow-hidden mb-12 border border-white/5 shadow-2xl">
+                        <div class="absolute inset-0 bg-gradient-to-r from-black via-black/90 to-transparent z-10"></div>
+                        <img src="${a.banner || a.poster}" class="absolute inset-0 w-full h-full object-cover blur-sm opacity-30">
+                        <div class="relative z-20 p-8 md:p-16 flex flex-col md:flex-row gap-12 items-center">
+                            <img src="${a.poster}" class="w-64 md:w-72 rounded-[2rem] shadow-2xl border border-white/10">
+                            <div class="flex-1">
+                                <div class="flex flex-wrap gap-2 mb-4">
+                                    ${(a.genres || []).map(g => `<span class="bg-white/10 text-white px-4 py-1.5 rounded-full text-[10px] font-black uppercase border border-white/10">${g}</span>`).join('')}
+                                </div>
+                                <h1 class="text-5xl md:text-7xl font-black italic uppercase tracking-tighter mb-6 leading-none">${a.title}</h1>
+                                <p class="text-[var(--primary)] font-bold text-sm mb-6 uppercase tracking-widest">⭐ ${a.rating || 'N/A'} • ${a.type || 'TV'} • ${a.year || '2024'} • ${a.status || 'N/A'}</p>
+                                <p class="text-gray-300 leading-relaxed max-w-3xl mb-10 text-lg">${a.synopsis || 'Sin descripción disponible.'}</p>
+                                <button onclick="watchEpisode('${a.id}', 1)" class="bg-[var(--primary)] text-black px-10 py-4 rounded-2xl font-black uppercase text-sm hover:scale-105 transition shadow-[0_0_20px_rgba(250,173,20,0.3)]"><i class="fa fa-play mr-2"></i> Empezar a ver</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-[#111318] p-8 md:p-12 rounded-[3rem] border border-white/5">
+                        <h2 class="text-2xl font-black italic uppercase mb-8 flex items-center gap-3">
+                            <div class="w-2 h-7 bg-[var(--primary)] rounded-full"></div> Lista de Capítulos
+                        </h2>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-4">
+                            ${Array.from({length: a.episodes || 1}, (_, i) => i + 1).map(n => `
+                                <button onclick="watchEpisode('${a.id}', ${n})" class="bg-white/5 border border-white/5 py-4 rounded-2xl font-black hover:bg-[var(--primary)] hover:text-black transition-all">Cap. ${n}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }, 250);
+        };
+
+        window.watchEpisode = function(id, n) {
+            const a = database.find(x => x.id === id);
+            window.showSection('watch');
+            
+            const totalEps = a.episodes || 1;
+            const hasNext = n < totalEps;
+            const hasPrev = n > 1;
+            
+            // Obtener el link del video desde Firebase
+            let videoUrl = "https://www.youtube.com/embed/dQw4w9WgXcQ"; // Fallback por si no puso nada
+            if(a.servers && a.servers[n]) videoUrl = a.servers[n];
+            else if (a.servers && a.servers[1]) videoUrl = a.servers[1];
+
+            setTimeout(() => {
+                document.getElementById('watchSection').innerHTML = `
+                    <div class="flex flex-col lg:flex-row gap-10 mt-6">
+                        <div class="flex-1">
+                            <div class="mb-6">
+                                <nav class="text-[10px] font-black text-gray-500 uppercase flex gap-2 mb-4">
+                                    <a href="#" onclick="showSection('home')" class="hover:text-[var(--primary)] transition-colors">Inicio</a> / 
+                                    <a href="#" onclick="showInfo('${a.id}')" class="hover:text-[var(--primary)] transition-colors">${a.title}</a>
+                                </nav>
+                                <h1 class="text-3xl md:text-5xl font-black italic uppercase tracking-tighter">${a.title} <span class="text-[var(--primary)]">EP ${n}</span></h1>
+                            </div>
+                            <div class="video-wrapper mb-8">
+                                 <iframe src="${videoUrl}" allowfullscreen></iframe>
+                            </div>
+                            <div class="bg-[#111318] p-6 md:p-8 rounded-[2rem] border border-white/5 flex flex-wrap items-center justify-between gap-6">
+                                <div class="flex gap-4 w-full md:w-auto">
+                                    <button onclick="${hasPrev ? `watchEpisode('${a.id}', ${n-1})` : ''}" class="flex-1 md:flex-none px-8 py-4 rounded-xl bg-white/5 font-black uppercase text-xs hover:bg-[var(--primary)] hover:text-black transition ${!hasPrev ? 'opacity-30 pointer-events-none' : ''}"><i class="fa fa-arrow-left mr-2"></i> Anterior</button>
+                                    <button onclick="${hasNext ? `watchEpisode('${a.id}', ${n+1})` : ''}" class="flex-1 md:flex-none px-8 py-4 rounded-xl bg-white/5 font-black uppercase text-xs hover:bg-[var(--primary)] hover:text-black transition ${!hasNext ? 'opacity-30 pointer-events-none' : ''}">Siguiente <i class="fa fa-arrow-right ml-2"></i></button>
+                                </div>
+                                <div class="flex gap-3 items-center w-full md:w-auto">
+                                    <span class="text-xs font-bold text-gray-500 uppercase">Servidor:</span>
+                                    <select class="bg-black/50 border border-white/10 px-6 py-3 rounded-xl font-bold text-sm outline-none focus:border-[var(--primary)]">
+                                        <option>Servidor Principal</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="lg:w-[380px]">
+                            <div class="bg-[#111318] p-8 rounded-[2.5rem] border border-white/5 sticky top-28">
+                                <h3 class="font-black italic uppercase text-lg mb-6 border-b border-white/5 pb-4 text-[var(--primary)]">Episodios</h3>
+                                <div class="grid grid-cols-4 gap-3 max-h-[500px] overflow-y-auto pr-2 custom-scroll">
+                                    ${Array.from({length: totalEps}, (_, i) => i + 1).map(x => `
+                                        <button onclick="watchEpisode('${a.id}', ${x})" class="aspect-square rounded-xl text-xs font-black transition-all border border-white/5 ${x==n ? 'bg-[var(--primary)] text-black' : 'bg-white/5 hover:bg-white/10 text-gray-400'}">${x}</button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }, 250);
+        };
+
+        // --- FILTROS DIRECTORIO ---
+        window.applyFilters = function() {
+            const search = document.getElementById('dirSearch').value.toLowerCase();
+            const t = document.getElementById('fType').value;
+            const g = document.getElementById('fGenre').value;
+            const y = document.getElementById('fYear').value;
+            const o = document.getElementById('fOrder').value;
+
+            let res = database.filter(a => {
+                return (a.title.toLowerCase().includes(search)) &&
+                       (t === 'all' || a.type === t) && 
+                       (g === 'all' || (a.genres && a.genres.includes(g))) &&
+                       (y === 'all' || String(a.year) === y);
+            });
+
+            if(o === 'az') res.sort((a,b) => a.title.localeCompare(b.title));
+
+            const grid = document.getElementById('directoryGrid');
+            grid.innerHTML = res.length ? res.map(renderAnimeCard).join('') : '<p class="col-span-full py-20 text-center text-gray-500 font-bold uppercase tracking-widest text-sm">No se encontraron animes</p>';
+        };
+
+        window.liveSearch = function(query) {
+            const results = document.getElementById('searchResults');
+            if(query.length < 2) { results.innerHTML = ''; return; }
+            const filtered = database.filter(a => a.title.toLowerCase().includes(query.toLowerCase()));
+            results.innerHTML = filtered.map(a => `
+                <div class="flex gap-4 p-4 bg-white/5 rounded-2xl cursor-pointer hover:bg-white/10 transition border border-white/5" onclick="showInfo('${a.id}'); toggleSearch();">
+                    <img src="${a.poster}" onerror="this.src='https://placehold.co/400x600/111318/faad14?text=ANIME'" class="w-16 h-24 object-cover rounded-xl shadow-lg">
+                    <div class="flex flex-col justify-center">
+                        <h4 class="font-bold text-lg leading-none mb-2">${a.title}</h4>
+                        <p class="text-[10px] text-[var(--primary)] font-black uppercase">${a.type || 'TV'} • ${a.year || '2024'}</p>
+                    </div>
+                </div>
+            `).join('');
+        };
+    </script>
+</body>
+</html>
